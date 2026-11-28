@@ -15,7 +15,7 @@ Trascina il pallone, batti il portiere, vinci la sfida.
 
 1. Scegli se giocare **in due** o **da solo** e quanto è bravo il portiere.
 2. Trascina il pallone verso la porta e lascia.
-3. Il pallone va dove finisce il gesto. Il portiere prova a leggerlo e si tuffa.
+3. Il pallone va dove finisce il gesto. Il portiere prova a leggerlo e si tuffa, e a ogni tiro diventa più veloce.
 
 Funziona con il dito su telefono e tablet e con il mouse su PC, in verticale e in orizzontale.
 
@@ -39,17 +39,19 @@ Funziona con il dito su telefono e tablet e con il mouse su PC, in verticale e i
 
 **In due.** Cinque rigori a testa, un tiro per uno, con i nomi sul tabellone. La partita finisce appena il risultato è deciso; in parità si va a oltranza. Il portiere indossa la maglia dell'avversario. Nella rivincita tira per primo chi aveva tirato per secondo.
 
-**Da solo.** Si segna finché si può: al terzo errore la partita finisce. Il portiere migliora a ogni gol e il record resta salvato nel browser.
+**Da solo.** Si segna finché si può: al terzo errore la partita finisce. Il record resta salvato nel browser.
 
 ## Il portiere
 
-| Livello | Come gioca | Para circa |
-|---|---|---|
-| Facile | Reagisce tardi e sbaglia spesso lato | 1 tiro su 6 |
-| Medio | Legge quasi un tiro su due | 1 tiro su 3 |
-| Forte | Parte subito e copre anche gli angoli | più di 1 tiro su 2 |
+Parte dal livello scelto e **diventa più veloce a ogni tiro**: reagisce prima, si tuffa più in fretta e legge meglio la direzione. In due la progressione è la stessa per entrambi i giocatori, tiro per tiro.
 
-Le percentuali sono stime ottenute simulando migliaia di tiri in porta; palo, traversa e tiri fuori non sono contati.
+| Livello | Come gioca | Para al primo tiro | Al quinto | Al massimo |
+|---|---|---|---|---|
+| Facile | Reagisce tardi e sbaglia spesso lato | 15% | 20% | 35% |
+| Medio | Legge quasi un tiro su due e cresce in fretta | 45% | 60% | 75% |
+| Forte | Parte subito e copre anche gli angoli | 60% | 70% | 85% |
+
+Le percentuali sono stime arrotondate, ottenute simulando migliaia di tiri in porta; palo, traversa e tiri fuori non sono contati.
 
 ## Giocare dal telefono
 

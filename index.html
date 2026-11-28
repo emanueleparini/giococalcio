@@ -412,15 +412,17 @@ const Snd = (() => {
 /* ================= stato ================= */
 const M = { // partita
   mode: store.get('mode', '2p'), diff: store.get('diff', 1), names: ['Giocatore 1', 'Giocatore 2'],
-  kicks: [[], []], turn: 0, first: 0, sudden: false, goals: 0, lives: 3, best: store.get('best', 0), newBest: false
+  kicks: [[], []], turn: 0, first: 0, sudden: false, goals: 0, lives: 3, shots: 0, best: store.get('best', 0), newBest: false
 };
 const G = { // scena
   state: 'menu', time: 0, wait: 0, shot: null, bulge: null, confetti: [], sparks: [], shake: 0, celebrate: 0,
-  keeperColor: COL.keeper, idleT: 0, kicksTaken: 0, drag: null,
+  keeperColor: COL.keeper, idleT: 0, pace: 1, kicksTaken: 0, drag: null,
   ball: { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, spinRate: 0, mode: 'rest', hidden: false }
 };
-const DIFF = [0, 0.45, 0.75];
-const currentDiff = () => M.mode === '1p' ? Math.min(1, DIFF[M.diff] + M.goals * 0.02) : DIFF[M.diff];
+// Bravura del portiere: parte dal livello scelto e cresce a ogni tiro, fino a un tetto.
+const KEEPER = [{ base: 0, step: 0.04, cap: 0.5 }, { base: 0.6, step: 0.06, cap: 1.1 }, { base: 0.75, step: 0.06, cap: 1.3 }];
+const kicksFaced = () => M.mode === '2p' ? M.kicks[M.turn].length : M.shots; // in due, stessa progressione per entrambi
+const currentDiff = () => { const k = KEEPER[M.diff]; return Math.min(k.cap, k.base + k.step * kicksFaced()); };
 const goalsOf = i => M.kicks[i].filter(Boolean).length;
 
 /* ================= portiere ================= */
@@ -435,7 +437,7 @@ function idlePose() {
 function planKeeper(bx, by, tk, onTarget, diff, f0x) {
   let px, py;
   if (!onTarget) { px = clamp(bx, -1, 1) * 0.3; py = 1.2; }
-  else if (Math.random() < lerp(0.2, 0.68, diff)) { px = bx + gauss() * lerp(0.5, 0.1, diff); py = by + gauss() * lerp(0.35, 0.08, diff); }
+  else if (Math.random() < Math.min(0.82, lerp(0.2, 0.68, diff))) { px = bx + gauss() * Math.max(0.06, lerp(0.5, 0.1, diff)); py = by + gauss() * Math.max(0.05, lerp(0.35, 0.08, diff)); }
   else if (Math.abs(bx) > 0.6 && Math.random() < 0.25) { px = rand(-0.4, 0.4); py = 1.2; } // resta fermo
   else { px = (Math.abs(bx) > 0.6 ? -Math.sign(bx) : (Math.random() < 0.5 ? -1 : 1)) * rand(1.2, 3.3); py = rand(0.3, 1.9); } // si butta dalla parte sbagliata
   px = clamp(px, -3.7, 3.7); py = clamp(py, 0.25, 2.5);
@@ -451,8 +453,9 @@ function planKeeper(bx, by, tk, onTarget, diff, f0x) {
     Fx = f0x + sign * clamp(ax - reachX, 0, 1.6);
     phiT = Math.atan2(px - Fx, py - Fy); arm = 1; D = 0.22 + 0.075 * ax;
   }
+  D *= lerp(1.15, 0.75, clamp(diff / 1.3, 0, 1)); // più è bravo, più il tuffo è rapido
   // tempo di reazione; sui tiri lenti aspetta, così arriva sul pallone al momento giusto
-  const R = Math.max(lerp(0.36, 0.04, diff) + rand(-0.03, 0.03), tk - D - 0.03);
+  const R = Math.max(Math.max(0.03, lerp(0.36, 0.04, diff)) + rand(-0.03, 0.03), tk - D - 0.03);
   return { R, D, f0x, Fx, Fy, phiT, arm, dive, sign };
 }
 
@@ -580,8 +583,9 @@ function stepPhysics(dt) { for (let left = dt; left > 1e-5; left -= 1 / 120) bal
 
 /* ================= partita ================= */
 function recordKick(goal) {
-  if (M.mode === '2p') M.kicks[M.turn].push(goal);
-  else if (goal) { M.goals++; if (M.goals > M.best) { M.best = M.goals; M.newBest = true; store.set('best', M.best); } }
+  if (M.mode === '2p') { M.kicks[M.turn].push(goal); return; }
+  M.shots++;
+  if (goal) { M.goals++; if (M.goals > M.best) { M.best = M.goals; M.newBest = true; store.set('best', M.best); } }
   else M.lives--;
 }
 function matchOver() {
@@ -600,7 +604,7 @@ function afterKick() {
   startKick();
 }
 function startMatch(swapFirst) {
-  M.kicks = [[], []]; M.sudden = false; M.goals = 0; M.lives = 3; M.newBest = false;
+  M.kicks = [[], []]; M.sudden = false; M.goals = 0; M.lives = 3; M.shots = 0; M.newBest = false;
   M.first = swapFirst ? 1 - M.first : 0; M.turn = M.mode === '2p' ? M.first : 0;
   $('menu').hidden = true; $('end').hidden = true; $('hud').hidden = false; $('bottom').hidden = false;
   G.confetti.length = 0;
@@ -612,6 +616,7 @@ function startKick() {
   G.state = 'ready'; G.shot = null; G.bulge = null; G.drag = null; G.idleT = rand(0, 6);
   b.x = 0; b.y = BR; b.z = 0; b.vx = b.vy = b.vz = 0; b.spin = 0; b.spinRate = 0; b.mode = 'rest'; b.hidden = false;
   G.keeperColor = M.mode === '2p' ? COL.p[1 - M.turn] : COL.keeper;
+  G.pace = 1 + currentDiff() * 0.8; // più è bravo, più è svelto anche in attesa
   updateHUD(); updateTurn();
 }
 function showEnd() {
@@ -641,7 +646,7 @@ function showEnd() {
 function toMenu() {
   G.state = 'menu'; G.shot = null; G.bulge = null; G.drag = null; G.confetti.length = 0;
   const b = G.ball; b.x = 0; b.y = BR; b.z = 0; b.mode = 'rest'; b.hidden = false; b.spin = 0;
-  G.keeperColor = COL.keeper;
+  G.keeperColor = COL.keeper; G.pace = 1;
   $('end').hidden = true; $('hud').hidden = true; $('bottom').hidden = true; $('menu').hidden = false;
   $('flash').className = '';
 }
@@ -679,8 +684,8 @@ function syncMenu() {
   for (const b of [$('diff0'), $('diff1'), $('diff2')]) { const on = +b.dataset.diff === M.diff; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   $('names').hidden = M.mode !== '2p';
   $('rule').textContent = M.mode === '2p'
-    ? 'Cinque rigori a testa, un tiro per uno. In parità si va a oltranza.'
-    : 'Segna più che puoi: al terzo errore la partita finisce. Il portiere migliora a ogni gol.';
+    ? 'Cinque rigori a testa, un tiro per uno. In parità si va a oltranza. Il portiere diventa più veloce a ogni tiro.'
+    : 'Segna più che puoi: al terzo errore la partita finisce. Il portiere diventa più veloce a ogni tiro.';
 }
 function syncSound() {
   const on = Snd.isOn(), b = $('sound');
@@ -923,7 +928,7 @@ function render() {
 
 /* ================= ciclo ================= */
 function update(dt) {
-  G.time += dt; G.idleT += dt;
+  G.time += dt; G.idleT += dt * G.pace;
   if (G.state === 'flight' || G.state === 'result' || (G.state === 'over' && G.shot)) stepShot(dt);
   if (G.bulge) { G.bulge.t += dt; if (G.bulge.t > 2) G.bulge = null; }
   if (G.shake > 0) G.shake = Math.max(0, G.shake - dt);
